@@ -1,0 +1,19 @@
+{
+  "enabled": false,
+  "traceEnabled": false,
+  "debug": false,
+  "storeEnabled": false,
+  "promptLogEnabled": false,
+  "enforce": false,
+  "pruneSessionsFiles": false,
+  "loopThreshold": 3,
+  "maxContextChars": 10000,
+  "consolidateDays": 14,
+  "minSessionsForFact": 2,
+  "maxSessionsFiles": 100,
+  "sessionGraceMs": 3600000,
+  "debugMaxLines": 20000,
+  "debugKeepFiles": 5,
+  "enforceMinBytes": 300,
+  "enforceBinaryMinBytes": 0
+}

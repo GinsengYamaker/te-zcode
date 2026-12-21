@@ -1,0 +1,31 @@
+{
+  "name": "te-zcode",
+  "version": "0.1.0",
+  "description": "Локальные hooks и CLI для экономии контекста в ZCode",
+  "private": false,
+  "type": "commonjs",
+  "bin": {
+    "te-zcode": "bin/te.js"
+  },
+  "scripts": {
+    "test": "node --test test/core.test.js test/integration.test.js test/privacy.test.js test/smoke.test.js test/review-regression.test.js test/full-pretool.test.js",
+    "check": "node --check bin/lib.js && node --check bin/loop-guard.js && node --check bin/pretool.js && node --check bin/pretool-paths.js && node --check bin/pretool-shell.candidate.js && node --check bin/prompt-log.js && node --check bin/session-start.js && node --check bin/stop.js && node --check bin/store.js && node --check bin/te.js && node --check bin/trace.js && node --test test/core.test.js test/integration.test.js test/privacy.test.js test/smoke.test.js test/review-regression.test.js test/full-pretool.test.js"
+  },
+  "engines": {
+    "node": ">=22.5"
+  },
+  "license": "MIT",
+  "author": "GinsengYamaker",
+  "files": [
+    "bin/",
+    "test/",
+    "config.example.json",
+    "README.md",
+    "PRIVACY.md",
+    "SECURITY.md",
+    "THIRD_PARTY_NOTICES.md",
+    "LICENSE"
+  ],
+  "dependencies": {},
+  "devDependencies": {}
+}
