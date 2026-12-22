@@ -21,6 +21,7 @@
     "test/",
     "config.example.json",
     "README.md",
+    "README.en.md",
     "PRIVACY.md",
     "SECURITY.md",
     "THIRD_PARTY_NOTICES.md",

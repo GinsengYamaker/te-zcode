@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { PACKAGE_ROOT, walkFiles, fs, path } = require('./helpers.js');
 
 const ALLOWED_ROOT = new Set([
-  '.gitignore', 'LICENSE', 'README.md', 'PRIVACY.md', 'SECURITY.md',
+  '.gitignore', 'LICENSE', 'README.md', 'README.en.md', 'PRIVACY.md', 'SECURITY.md',
   'THIRD_PARTY_NOTICES.md', 'config.example.json', 'package.json'
 ]);
 const ALLOWED_BIN = new Set([
@@ -85,10 +85,20 @@ test('author metadata is limited to license and package fields', () => {
   const author = metadata.author;
   assert.equal(typeof author, 'string');
   assert.ok(author.length > 0);
+  // README содержит только публичный clone URL репозитория, поэтому ник допустим
+  // там лишь как часть ссылки; любое другое упоминание вне LICENSE/package.json запрещено.
+  const readmeUrls = new Map([
+    ['README.md', 'https://github.com/' + author + '/te-zcode.git'],
+    ['README.en.md', 'https://github.com/' + author + '/te-zcode.git']
+  ]);
   for (const file of walkFiles(PACKAGE_ROOT)) {
     const relative = path.relative(PACKAGE_ROOT, file).replace(/\\/g, '/');
     const content = fs.readFileSync(file, 'utf8');
     if (!content.includes(author)) continue;
-    assert.ok(relative === 'LICENSE' || relative === 'package.json', relative);
+    if (relative === 'LICENSE' || relative === 'package.json') continue;
+    const url = readmeUrls.get(relative);
+    assert.ok(url, relative);
+    const stripped = content.split(url).join('');
+    assert.equal(stripped.includes(author), false, relative);
   }
 });

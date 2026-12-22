@@ -1,5 +1,7 @@
 # TE-ZCode
 
+[English version](README.en.md)
+
 TE-ZCode — локальное расширение для ZCode, которое помогает coding-агенту меньше тратить контекст на повторное чтение, известные ошибки и восстановление состояния после сжатия диалога. Проект адаптирует идеи [microsoft/TokenEconomizer](https://github.com/microsoft/TokenEconomizer) для ZCode, но не является официальным проектом Microsoft.
 
 ## Возможности
@@ -35,7 +37,7 @@ TE-ZCode — локальное расширение для ZCode, которо�
 Замени заполнитель на публичный URL своего репозитория:
 
 ```bash
-git clone <публичный-url-репозитория> te-zcode
+git clone https://github.com/GinsengYamaker/te-zcode.git te-zcode
 cd te-zcode
 npm install --offline --ignore-scripts --no-audit --no-fund --package-lock=false
 node bin/te.js status
