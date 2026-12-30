@@ -158,7 +158,7 @@ npm test        # unit + integration + privacy
 npm run check   # node --check для всех modules + тот же набор тестов
 ```
 
-Тесты используют `node:test`, временные `HOME`/`TE_ZCODE_ROOT` и synthetic session ID. Тестовые сценарии не содержат сетевых запросов и не используют личный runtime; UNC project identity вычисляется лексически без обращения к SMB. CI настроен для Windows, Linux и macOS на Node.js 22.5, 22 и 24.
+Тесты используют `node:test`, временные `HOME`/`TE_ZCODE_ROOT` и synthetic session ID. Тестовые сценарии не содержат сетевых запросов и не используют личный runtime; UNC project identity вычисляется лексически без обращения к SMB. CI настроен для Windows и Linux на Node.js 22.5, 22 и 24. macOS в CI не входит: раннеры GitHub для него недоступны стабильно. Код на macOS запускался вручную, но автоматической проверки нет.
 
 ## Отличия от microsoft/TokenEconomizer
 

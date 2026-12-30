@@ -158,7 +158,7 @@ npm test        # unit + integration + privacy
 npm run check   # node --check for all modules + the same test set
 ```
 
-Tests use `node:test`, temporary `HOME`/`TE_ZCODE_ROOT`, and synthetic session IDs. Test scenarios make no network requests and do not use the personal runtime; UNC project identity is computed lexically without touching SMB. CI is configured for Windows, Linux, and macOS on Node.js 22.5, 22, and 24.
+Tests use `node:test`, temporary `HOME`/`TE_ZCODE_ROOT`, and synthetic session IDs. Test scenarios make no network requests and do not use the personal runtime; UNC project identity is computed lexically without touching SMB. CI is configured for Windows and Linux on Node.js 22.5, 22, and 24. macOS is not part of CI: GitHub runners for it are not reliably available. The code has been run on macOS manually, but there is no automated check.
 
 ## Differences from microsoft/TokenEconomizer
 
