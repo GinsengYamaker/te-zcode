@@ -123,39 +123,40 @@ function resolveMsysPath(input) {
 }
 // Native realpath возвращает зарегистрированный регистр имён, но также разрешает
 // symlink/junction. Различаем настоящие (user-created) ссылки и системные псевдонимы
-// ОС: на macOS /var, /tmp и /etc — симлинки, а на Windows short/long имя
-// (GINSEN~1) — оба пути ведут в ОДИН каталог, и склеивать их identity нужно.
-// Пользовательскую ссылку по-прежнему не разрешаем: разные входы не должны
-// сливаться в один проект.
-function isSystemAlias(tag) {
-  if (process.platform === 'win32') {
-    return /^[A-Za-z0-9!#$%&'()\-@^_`{}~]{1,8}~\d$/.test(tag);
+// ОС: на macOS /tmp, /var и /etc — симлинки на /private/..., а на Windows
+// короткое имя (GINSEN~1) — это тот же каталог, что и длинное. Оба случая обязаны
+// давать одну identity. Пользовательскую ссылку по-прежнему не разрешаем:
+// разные входы не должны сливаться в один проект.
+const MACOS_SYSTEM_ALIAS = { '/tmp': '/private/tmp', '/var': '/private/var', '/etc': '/private/etc' };
+
+function expandMacSystemAliases(resolved) {
+  // Псевдонимы macOS находятся только в корне: /var/..., /tmp/..., /etc/...
+  for (const [alias, real] of Object.entries(MACOS_SYSTEM_ALIAS)) {
+    if (resolved === alias || resolved.startsWith(alias + '/')) {
+      return real + resolved.slice(alias.length);
+    }
   }
-  return tag === 'tmp' || tag === 'var' || tag === 'etc' || tag === 'private';
+  return resolved;
 }
-function isSystemAliasComponent(resolved, current, tag) {
-  // Признак один и тот же имя владеет файл-системой: realpath совпадает с
-  // дефолтным расположением временных файлов ОС.
-  if (process.platform === 'win32') return isSystemAlias(tag);
-  try {
-    return fs.realpathSync.native(current) === fs.realpathSync.native('/' + tag) &&
-      path.dirname(fs.realpathSync.native(current)) === fs.realpathSync.native('/');
-  } catch (e) { return isSystemAlias(tag); }
+
+function isShortNameComponent(tag) {
+  // Только Windows: 8.3-имя вида GINSEN~1. Такой компонент считаем тем же
+  // каталогом, что и его длинная форма.
+  return process.platform === 'win32' && /^[A-Za-z0-9!#$%&'()\-@^_`{}~]{1,8}~\d$/.test(tag);
 }
+
 function hasSymbolicLinkComponent(resolved) {
   const parsed = path.parse(resolved);
   const parts = resolved.slice(parsed.root.length).split(path.sep).filter(Boolean);
   let current = parsed.root;
   for (const part of parts) {
     current = path.join(current, part);
+    if (isShortNameComponent(part)) continue;
     try {
-      // lstat не следует по ссылке: так видно настоящий symlink, включая macOS /var.
-      if (!fs.lstatSync(current).isSymbolicLink()) continue;
-      if (isSystemAliasComponent(resolved, current, part)) continue;
-      return true;
+      // lstat не следует по ссылке: так видно настоящий symlink.
+      if (fs.lstatSync(current).isSymbolicLink()) return true;
     } catch (e) {
-      // ENOENT до точной проверки: позволяем лексически продолжить и не
-      // ломать несуществующий хвост, пока остальное канонизируется.
+      // ENOENT: позволяем лексически продолжить, пока реальный хвост канонизируется.
       if (e && e.code === 'ENOENT') continue;
       // При недоступности не разрешаем native realpath потенциально склеить пути.
       return true;
@@ -165,10 +166,13 @@ function hasSymbolicLinkComponent(resolved) {
 }
 
 function canonicalPath(input) {
-  const resolved = path.resolve(String(input ?? ''));
+  let resolved = path.resolve(String(input ?? ''));
   // Не обращаемся к UNC: lstat/realpath могут инициировать SMB даже в тестах.
   // Лексическая identity сохраняет различие UNC/rooted без сетевого доступа.
   if (process.platform === 'win32' && /^(?:\\\\|\/\/)[^\\/]+[\\/][^\\/]+/.test(resolved)) return resolved;
+  // macOS: /var, /tmp и /etc — симлинки на /private/... Их подменяем заранее,
+  // иначе один каталог получил бы две identity. Пользовательские ссылки не трогаем.
+  if (process.platform === 'darwin') resolved = expandMacSystemAliases(resolved);
   if (hasSymbolicLinkComponent(resolved)) return resolved;
   let current = resolved;
   const suffix = [];
@@ -598,6 +602,7 @@ module.exports = {
   TE_ROOT, DEFAULTS, paths, ensureDirs, loadConfig,
   readStdin, outputNothing, outputContext, safeExit,
   slugFor, canonicalProject, resolveMsysPath, sessionKey, safeSessionId, factsFileFor, validProjectSlug, readFactsBySlug,
+  expandMacSystemAliases,
   sessionTraceFile, loopStateFile, isSessionTraceName, isLoopStateName, regularDirectChild,
   appendJsonl, appendJsonlUnlocked, acquireLock, releaseLock, withLock,
   readState, writeState, mutateState, errHash, errClass, isNoisyProposal,

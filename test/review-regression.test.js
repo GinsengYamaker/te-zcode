@@ -471,6 +471,23 @@ test('review repro: argument errors are reported before storage availability', t
   assert.match(missingJournal.stderr, /Использование: te journal/);
 });
 
+test('review repro: macOS system aliases do not create a second identity', t => {
+  // /var, /tmp и /etc — симлинки на /private/... . Один каталог не должен
+  // получать две identity, но похожие имена (/various, /Users/me/tmp) не задеваются.
+  const cases = [
+    ['/var/folders/x/p', '/private/var/folders/x/p'],
+    ['/tmp/te-test', '/private/tmp/te-test'],
+    ['/etc/hosts.d', '/private/etc/hosts.d'],
+    ['/var', '/private/var'],
+    ['/private/var/folders/x/p', '/private/var/folders/x/p'],
+    ['/various/x', '/various/x'],
+    ['/Users/me/tmp', '/Users/me/tmp']
+  ];
+  for (const [input, expected] of cases) {
+    assert.equal(L.expandMacSystemAliases(input), expected, input);
+  }
+});
+
 test('review repro: short and long forms of one directory share identity', t => {
   // Один каталог, записанный коротким (GINSEN~1) и длинным именем, — это один
   // проект; настоящая пользовательская ссылка остаётся отдельной identity.
