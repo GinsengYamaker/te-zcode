@@ -356,7 +356,9 @@ test('canonicalProject: slug identity follows filesystem case rules', t => {
 
   const upperSlug = L.slugFor(upperDir);
   const lowerSlug = L.slugFor(lowerDir);
-  if (process.platform === 'win32' && sameDirectory) {
+  // Решает фактическая ФС, а не имя платформы: APFS на macOS тоже бывает
+  // case-insensitive, и тогда Data/data — один каталог с одним slug.
+  if (sameDirectory) {
     assert.equal(upperSlug, lowerSlug, 'one directory on a case-insensitive filesystem must have one slug');
   } else {
     assert.notEqual(upperSlug, lowerSlug, 'distinct paths must have distinct slugs');
