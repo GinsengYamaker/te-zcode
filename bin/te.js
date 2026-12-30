@@ -758,7 +758,8 @@ function storeForCli() {
 function cmdSearch(values) {
   const parsedSid = extractOption(values, '--sid');
   const parsedLimit = extractOption(parsedSid.remaining, '--limit');
-  const S = storeForCli(); if (!S) return;
+  // Аргументы проверяются до доступности хранилища: иначе на Node без FTS5
+  // ошибка вызова выглядит как отсутствие SQLite и настоящая причина теряется.
   const opts = { scope: 'session', limit: 10, query: '' };
   const words = [];
   for (const a of parsedLimit.remaining) {
@@ -774,6 +775,7 @@ function cmdSearch(values) {
   opts.query = words.join(' ');
   if (!opts.query) throw new Error('Использование: te search "<запрос>" [--session] [--limit N] [--sid ID]');
   const sid = opts.scope === 'session' ? requireSid(parsedSid.value) : sidArg(parsedSid.value);
+  const S = storeForCli(); if (!S) return;
   const res = S.search(process.cwd(), sid, opts);
   if (!res.ok) throw new Error('Поиск не выполнен: ' + res.reason);
   if (!res.hits.length) {
@@ -790,13 +792,15 @@ function cmdSearch(values) {
 
 function cmdIndex(values) {
   const parsedSid = extractOption(values, '--sid');
-  const S = storeForCli(); if (!S) return;
   const target = parsedSid.remaining.find(a => !a.startsWith('--'));
   if (parsedSid.remaining.filter(a => !a.startsWith('--')).length > 1) {
     throw new Error('Использование: te index <путь|-> [--sid ID]');
   }
   const cwd = process.cwd();
   const sid = requireSid(parsedSid.value);
+  // Хранилище проверяется после аргументов: неверный вызов должен сообщать
+  // о неверном вызове, а не о недоступном SQLite.
+  const S = storeForCli(); if (!S) return;
   if (!target || target === '-') {
     const text = (() => { try { return fs.readFileSync(0, 'utf8'); } catch (e) { return ''; } })();
     if (!text) throw new Error('Использование: te index <путь|->');
@@ -817,9 +821,9 @@ function cmdIndex(values) {
 
 function cmdState(values) {
   const parsedSid = extractOption(values, '--sid');
-  const S = storeForCli(); if (!S) return;
   if (parsedSid.remaining.length) throw new Error('Использование: te state [--sid ID]');
   const s = requireSid(parsedSid.value);
+  const S = storeForCli(); if (!S) return;
   const b = S.stateBlock(process.cwd(), s);
   if (!b) { console.log('Состояния нет: в журнале этой сессии пусто (или база не создана).'); return; }
   console.log(b);
@@ -828,10 +832,10 @@ function cmdState(values) {
 
 function cmdJournal(values) {
   const parsedSid = extractOption(values, '--sid');
-  const S = storeForCli(); if (!S) return;
   const seq = parseInt(parsedSid.remaining[0], 10);
   if (parsedSid.remaining.length > 1) throw new Error('Использование: te journal [N] --sid ID');
   const sid = requireSid(parsedSid.value);
+  const S = storeForCli(); if (!S) return;
   const cwd = process.cwd();
   if (!Number.isFinite(seq)) {
     const db = S.open(cwd);

@@ -122,8 +122,26 @@ function resolveMsysPath(input) {
   throw new Error('Не удалось безопасно разрешить путь: leading-slash форма неоднозначна между MSYS и native Windows: ' + value);
 }
 // Native realpath возвращает зарегистрированный регистр имён, но также разрешает
-// symlink/junction. Сначала обнаруживаем такие компоненты: разные проектные входы
-// не должны склеиваться в один identity только потому, что ведут в один каталог.
+// symlink/junction. Различаем настоящие (user-created) ссылки и системные псевдонимы
+// ОС: на macOS /var, /tmp и /etc — симлинки, а на Windows short/long имя
+// (GINSEN~1) — оба пути ведут в ОДИН каталог, и склеивать их identity нужно.
+// Пользовательскую ссылку по-прежнему не разрешаем: разные входы не должны
+// сливаться в один проект.
+function isSystemAlias(tag) {
+  if (process.platform === 'win32') {
+    return /^[A-Za-z0-9!#$%&'()\-@^_`{}~]{1,8}~\d$/.test(tag);
+  }
+  return tag === 'tmp' || tag === 'var' || tag === 'etc' || tag === 'private';
+}
+function isSystemAliasComponent(resolved, current, tag) {
+  // Признак один и тот же имя владеет файл-системой: realpath совпадает с
+  // дефолтным расположением временных файлов ОС.
+  if (process.platform === 'win32') return isSystemAlias(tag);
+  try {
+    return fs.realpathSync.native(current) === fs.realpathSync.native('/' + tag) &&
+      path.dirname(fs.realpathSync.native(current)) === fs.realpathSync.native('/');
+  } catch (e) { return isSystemAlias(tag); }
+}
 function hasSymbolicLinkComponent(resolved) {
   const parsed = path.parse(resolved);
   const parts = resolved.slice(parsed.root.length).split(path.sep).filter(Boolean);
@@ -131,9 +149,14 @@ function hasSymbolicLinkComponent(resolved) {
   for (const part of parts) {
     current = path.join(current, part);
     try {
-      if (fs.lstatSync(current).isSymbolicLink()) return true;
+      // lstat не следует по ссылке: так видно настоящий symlink, включая macOS /var.
+      if (!fs.lstatSync(current).isSymbolicLink()) continue;
+      if (isSystemAliasComponent(resolved, current, part)) continue;
+      return true;
     } catch (e) {
-      if (e && e.code === 'ENOENT') return false;
+      // ENOENT до точной проверки: позволяем лексически продолжить и не
+      // ломать несуществующий хвост, пока остальное канонизируется.
+      if (e && e.code === 'ENOENT') continue;
       // При недоступности не разрешаем native realpath потенциально склеить пути.
       return true;
     }

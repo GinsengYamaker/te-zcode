@@ -448,3 +448,42 @@ test('review repro: index parses --sid separately and rejects a missing session 
     assert.match(wrongTarget.stderr, /node:sqlite|FTS5/);
   }
 });
+
+test('review repro: argument errors are reported before storage availability', t => {
+  // На Node без node:sqlite (22.5.0) ошибка вызова не должна маскироваться
+  // сообщением про отсутствие FTS5: пользователь получает настоящую причину.
+  const workspace = createWorkspace(t);
+  workspace.writeConfig({ enabled: true, storeEnabled: true });
+  const missingSid = workspace.run('te.js', ['index', 'notes.txt'], { env: { ZCODE_SESSION_ID: '' } });
+  assert.notEqual(missingSid.status, 0);
+  assert.match(missingSid.stderr, /SESSION_ID|--sid/);
+
+  const noQuery = workspace.run('te.js', ['search'], { env: { ZCODE_SESSION_ID: 'synthetic' } });
+  assert.notEqual(noQuery.status, 0);
+  assert.match(noQuery.stderr, /Использование: te search/);
+
+  const badState = workspace.run('te.js', ['state', 'extra'], { env: { ZCODE_SESSION_ID: 'synthetic' } });
+  assert.notEqual(badState.status, 0);
+  assert.match(badState.stderr, /Использование: te state/);
+
+  const missingJournal = workspace.run('te.js', ['journal', '1', '2'], { env: { ZCODE_SESSION_ID: 'synthetic' } });
+  assert.notEqual(missingJournal.status, 0);
+  assert.match(missingJournal.stderr, /Использование: te journal/);
+});
+
+test('review repro: short and long forms of one directory share identity', t => {
+  // Один каталог, записанный коротким (GINSEN~1) и длинным именем, — это один
+  // проект; настоящая пользовательская ссылка остаётся отдельной identity.
+  const workspace = createWorkspace(t);
+  const shortForm = workspace.cwd;
+  const longForm = fs.realpathSync.native(shortForm);
+  assert.equal(L.canonicalProject(shortForm), L.canonicalProject(longForm));
+  assert.equal(L.slugFor(shortForm), L.slugFor(longForm));
+  assert.equal(L.loopStateFile(shortForm, 'synthetic'), L.loopStateFile(longForm, 'synthetic'));
+
+  const real = path.join(workspace.temporary, 'real-project');
+  fs.mkdirSync(real, { recursive: true });
+  const link = path.join(workspace.temporary, 'linked-project');
+  try { fs.symlinkSync(real, link, 'junction'); } catch (e) { t.skip('symlink недоступен'); return; }
+  assert.notEqual(L.canonicalProject(real), L.canonicalProject(link));
+});
