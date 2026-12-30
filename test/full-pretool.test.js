@@ -1559,3 +1559,35 @@ test('utilHint: fires only once per session', t => {
   const secondOutput = parseOutput(second);
   assert.equal(secondOutput, null, 'second should not hint again');
 });
+
+test('full pretool: suggested jq command works on objects and arrays', t => {
+  // Подсказка предлагает команду, которую пользователь скопирует как есть.
+  // .[:5] падает на JSON-объекте, поэтому проверяем реальный запуск на обоих типах.
+  const { spawnSync } = require('node:child_process');
+  const probe = spawnSync('jq', ['--version'], { encoding: 'utf8' });
+  if (probe.error || probe.status !== 0) { t.skip('jq недоступен'); return; }
+  const workspace = createWorkspace(t);
+  workspace.writeConfig({ enabled: true, enforce: true, traceEnabled: false, enforceMinBytes: 10 });
+  const objectFile = path.join(workspace.cwd, 'object.json');
+  const arrayFile = path.join(workspace.cwd, 'array.json');
+  const objectValue = {};
+  for (let i = 0; i < 40; i++) objectValue['key' + i] = 'value' + i;
+  fs.writeFileSync(objectFile, JSON.stringify(objectValue));
+  fs.writeFileSync(arrayFile, JSON.stringify(Array.from({ length: 40 }, (_, i) => i)));
+
+  for (const file of [objectFile, arrayFile]) {
+    const input = payload(workspace, {
+      session_id: 'synthetic-jq-hint-' + path.basename(file),
+      tool_name: 'Bash',
+      tool_input: { command: `cat ${file}` }
+    });
+    const output = parseOutput(workspace.runHook('pretool.js', input));
+    assert.ok(output, 'whole cat must be denied: ' + file);
+    const reason = output.hookSpecificOutput.permissionDecisionReason;
+    const quoted = reason.match(/jq -c '([^']+)'/);
+    assert.ok(quoted, 'suggested jq filter must be extractable: ' + reason);
+    const run = spawnSync('jq', ['-c', quoted[1], file], { encoding: 'utf8' });
+    assert.equal(run.status, 0, 'suggested command failed on ' + path.basename(file) + ': ' + run.stderr);
+    assert.ok(run.stdout.trim().length > 0, 'suggested command produced no output');
+  }
+});

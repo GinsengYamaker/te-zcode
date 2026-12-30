@@ -584,7 +584,9 @@ function evaluate(input, cfg, cwd) {
   else if (altTool === 'pandoc') command = 'pandoc ' + q + ' -t markdown';
   else if (altTool === 'htmlq') command = 'htmlq "table tr" -a href < ' + q;
   else if (altTool === 'yq') command = 'yq ".field" ' + q;
-  else if (altTool === 'jq') command = 'jq -c ".[:5]" ' + q;
+  // Универсальная форма: .[:5] падает на объекте (Cannot index object with object),
+  // поэтому массив режем напрямую, а объект — через to_entries.
+  else if (altTool === 'jq') command = 'jq -c \'if type=="array" then .[:5] else to_entries[:5] | from_entries end\' ' + q;
   else command = 'rg -n "pattern" ' + q;
   const reason = why === 'binary'
     ? '[TE-ZCode] "' + base + '" — бинарный формат. Read вернёт мусор или пустоту. Используй: ' + command + '.'
